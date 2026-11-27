@@ -1,0 +1,38 @@
+# Mughal Optical backend guidance
+
+Read this file before backend work. Read `README.md` for setup and command details.
+Keep both files current when the structure or commands change.
+
+- Stack: Express 5, TypeScript, Sequelize 6, sequelize-cli and MySQL (`mysql2`).
+- This repository contains the backend foundation; business APIs and schema
+  migrations have not been implemented yet. Implement only requested features.
+- The frontend is maintained separately at
+  https://github.com/avicenna-enterprise/mughaloptical and lives in `frontend/`
+  in the combined local workspace.
+- `src/app.ts` creates the app; `src/server.ts` verifies DB connectivity, listens
+  on port 4000 by default and handles shutdown.
+- Use `src/routes/`, `src/controllers/`, `src/services/`, `src/models/`,
+  `src/validators/`, and `src/middleware/` for their respective responsibilities.
+- Request flow: route, validation/middleware, controller, service, model/database.
+- `config/env.cjs` loads and validates environment variables. `config/database.cjs`
+  is shared by the app and CLI. Never duplicate connection settings or commit `.env`.
+- App code is TypeScript; shared CLI config is CommonJS. Migrations/seeders use
+  sequelize-cli's JavaScript `up`/`down` format under `database/`.
+- Use migrations for every schema change; never use `sequelize.sync()`.
+  Create models in TypeScript instead of generating JavaScript models with the CLI.
+- MySQL is the only configured engine. PostgreSQL needs a driver, configuration
+  changes, compatibility review and separate data transfer.
+- Migration and seed histories use `SequelizeMeta` and `SequelizeData`.
+- Run npm commands from this repository's root; environment loading depends on it.
+- Commands: `npm ci`, `npm run dev`, `npm run build`, `npm start`,
+  `npm run db:check`, `npm run db:create`, `npm run db:migrate`,
+  `npm run db:migrate:status`, `npm run db:migrate:undo`, `npm run db:seed`.
+- Generate files with `npm run db:migration:create -- --name change-name` or
+  `npm run db:seed:create -- --name seed-name`; review before execution.
+- Verify code with `npm run typecheck`, `npm run lint`, `npm run format:check`
+  and `npm test`. Tests use simulated HTTP requests, not a live database.
+- Use `NODE_ENV=test` / CLI `--env test` and `DB_TEST_DATABASE` for test DB work.
+  Verify the target before migrations or rollbacks that change database contents.
+- Keep error handling centralized; never return internal errors or credentials.
+- Pin dependencies and update the npm lockfile with package changes. Recheck
+  dependency audit results rather than assuming initial findings are unchanged.
