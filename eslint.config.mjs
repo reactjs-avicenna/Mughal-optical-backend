@@ -11,4 +11,8 @@ export default tseslint.config(
     files: ['**/*.cjs', '.sequelizerc'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
+  {
+    files: ['database/migrations/**/*.js', 'database/seeders/**/*.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 );

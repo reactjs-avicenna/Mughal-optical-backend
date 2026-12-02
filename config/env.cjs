@@ -20,6 +20,17 @@ const schema = z.object({
   DB_USERNAME: z.string().min(1).default('root'),
   DB_PASSWORD: z.string().default(''),
   DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  AUTH_ACCESS_TOKEN_SECRET: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(32).optional(),
+  ),
+  BOOTSTRAP_ADMIN_EMAIL: z.email().default('admin@mughaloptical.com'),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: port.default(587),
+  SMTP_SECURE: z.stringbool().default(false),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.email().optional(),
 });
 
 const result = schema.safeParse(process.env);
@@ -29,4 +40,13 @@ if (!result.success) {
   throw new Error(`Invalid environment configuration: ${fields.join(', ')}`);
 }
 
-module.exports = result.data;
+if (result.data.NODE_ENV === 'production' && !result.data.AUTH_ACCESS_TOKEN_SECRET) {
+  throw new Error('Invalid environment configuration: AUTH_ACCESS_TOKEN_SECRET');
+}
+
+module.exports = {
+  ...result.data,
+  AUTH_ACCESS_TOKEN_SECRET:
+    result.data.AUTH_ACCESS_TOKEN_SECRET ??
+    require('node:crypto').randomBytes(32).toString('base64url'),
+};

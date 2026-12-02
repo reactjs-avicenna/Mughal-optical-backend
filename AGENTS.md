@@ -4,8 +4,9 @@ Read this file before backend work. Read `README.md` for setup and command detai
 Keep both files current when the structure or commands change.
 
 - Stack: Express 5, TypeScript, Sequelize 6, sequelize-cli and MySQL (`mysql2`).
-- This repository contains the backend foundation; business APIs and schema
-  migrations have not been implemented yet. Implement only requested features.
+- Admin authentication plus dashboard product/category/branch, order,
+  appointment, customer-summary and overview APIs/models/migrations are
+  implemented. Public storefront/checkout APIs remain future work.
 - The frontend is maintained separately at
   https://github.com/avicenna-enterprise/mughaloptical and lives in `frontend/`
   in the combined local workspace.
@@ -14,12 +15,22 @@ Keep both files current when the structure or commands change.
 - Use `src/routes/`, `src/controllers/`, `src/services/`, `src/models/`,
   `src/validators/`, and `src/middleware/` for their respective responsibilities.
 - Request flow: route, validation/middleware, controller, service, model/database.
+- `src/routes/auth.ts` and related auth files implement first-party admin
+  login/refresh/logout/password-reset/profile flows. No public admin signup exists.
+- `src/routes/admin-catalog.ts` exposes Bearer-protected dashboard APIs for
+  products, categories, branches, order/appointment status management,
+  order-derived customer summaries and dashboard metrics. These are not public
+  storefront/checkout endpoints.
 - `config/env.cjs` loads and validates environment variables. `config/database.cjs`
   is shared by the app and CLI. Never duplicate connection settings or commit `.env`.
 - App code is TypeScript; shared CLI config is CommonJS. Migrations/seeders use
   sequelize-cli's JavaScript `up`/`down` format under `database/`.
 - Use migrations for every schema change; never use `sequelize.sync()`.
   Create models in TypeScript instead of generating JavaScript models with the CLI.
+- Catalog migrations initialize the two existing eyewear categories and two store
+  branches; product rows are managed from the authenticated dashboard.
+- Orders and appointments use admin operational tables. Do not seed the former
+  local UI's demo orders/appointments as real transactions.
 - MySQL is the only configured engine. PostgreSQL needs a driver, configuration
   changes, compatibility review and separate data transfer.
 - Migration and seed histories use `SequelizeMeta` and `SequelizeData`.

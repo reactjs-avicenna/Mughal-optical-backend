@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import { authRoutes } from './auth';
+import { adminCatalogRoutes } from './admin-catalog';
 
-// Register business routes here when API requirements are defined.
 export const routes = Router();
+routes.use('/auth', authRoutes);
+routes.use('/admin', adminCatalogRoutes);

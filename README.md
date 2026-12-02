@@ -1,7 +1,8 @@
 # Mughal Optical backend
 
-Express 5, TypeScript, Sequelize 6, sequelize-cli and MySQL. No business endpoints,
-models, tables or seed data have been added yet.
+Express 5, TypeScript, Sequelize 6, sequelize-cli and MySQL. Admin authentication
+and dashboard product, category, branch, order, appointment, customer and summary
+APIs are implemented. Public storefront/checkout APIs remain future work.
 
 ## Setup
 
@@ -28,20 +29,96 @@ npm run db:check
 npm run dev
 ```
 
+### Admin authentication bootstrap
+
+Copy a strong, unique admin password (minimum 12 characters) into
+`BOOTSTRAP_ADMIN_PASSWORD` in `.env`. Never use the weak temporary password from
+chat, commit `.env`, or place a password in source code. Set
+`AUTH_ACCESS_TOKEN_SECRET` to a stable random secret of at least 32 characters in
+production. Configure SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
+`SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`) to enable password reset email.
+
+After confirming the target database, create the auth tables and the first admin:
+
+```sh
+npm run db:migrate
+npm run db:admin:create
+```
+
+The admin creation command is idempotent and only creates
+`BOOTSTRAP_ADMIN_EMAIL` (default `admin@mughaloptical.com`) when it does not
+already exist. It stores a scrypt password hash and never prints the password.
+There is deliberately no public admin registration endpoint.
+
+Auth routes: `POST /api/auth/login`, `POST /api/auth/refresh`,
+`POST /api/auth/logout`, `POST /api/auth/forgot-password`,
+`POST /api/auth/reset-password`, `GET /api/auth/profile`,
+`PATCH /api/auth/profile`, and `PATCH /api/auth/profile/password`.
+Access tokens are short-lived Bearer tokens; refresh tokens are rotated,
+HttpOnly cookies. These are first-party admin auth APIs, not Google/social OAuth.
+Password-reset requests return an explicit 503 until SMTP is configured.
+
+The original API-plan PDF is at `../Mughal-Optical-API-List.pdf`. The implemented
+admin authentication contract is summarized above; dashboard catalog endpoint
+details and request fields are documented below.
+
+### Admin dashboard catalog APIs
+
+All routes below require an admin Bearer access token. List endpoints support
+`q`, `page`, and `limit` (1–100); products also support `category`, while categories
+and branches support `status=all|active|inactive`.
+
+- Products: `GET/POST /api/admin/products`,
+  `GET/PATCH/DELETE /api/admin/products/:id`.
+- Categories: `GET/POST /api/admin/categories`,
+  `GET/PATCH/DELETE /api/admin/categories/:id`.
+- Branches: `GET/POST /api/admin/branches`,
+  `GET/PATCH/DELETE /api/admin/branches/:id`.
+- Orders: `GET /api/admin/orders`, `GET /api/admin/orders/:id`,
+  `PATCH /api/admin/orders/:id/status`.
+- Appointments: `GET /api/admin/appointments`,
+  `GET /api/admin/appointments/:id`,
+  `PATCH /api/admin/appointments/:id/status`.
+- Customers: `GET /api/admin/customers`, `GET /api/admin/customers/:phone`.
+- Dashboard summary: `GET /api/admin/dashboard/summary`.
+
+List responses include `items`, `total`, `page`, `limit`, and `pages`. Product
+gallery and try-on images are stored with the product; total image data is limited
+to 18 MB per write. Categories referenced by products cannot be deleted. The
+dashboard uses these persistent APIs; website storefront, checkout and booking
+creation remain future work.
+
+Orders support `q`, `status`, `page`, and `limit`; appointments also support an
+exact `branch` filter. Status updates validate their allowed values. Customers
+are read-only summaries grouped from recorded orders, not customer login accounts.
+Dashboard metrics/recent records are computed from the same database. No fake
+sample orders or appointments are inserted by migrations; these screens stay
+empty until real records are created by future website APIs or trusted workflows.
+
+Create/update product bodies use the dashboard `Product` shape: `code`, `name`,
+`category`, `shapeCategory`, `price`, `images`, `tryOnImage`, `material`, `shape`,
+`dimensions`, `lensWidth`, `bridgeWidth`, `templeLength`, `colorway`, `weight`,
+`description`, and `features`. Category bodies use `name`, `slug`, `description`,
+and `isActive`; branch bodies use `name`, `city`, `address`, `phone1`, `phone2`,
+`landline`, `email`, `hours`, and `isActive`. Create responses return the created
+resource in the standard `{ success, data, meta }` envelope; validation errors
+return field-level details, and duplicate unique values return HTTP 409.
+
 The default server address is `http://127.0.0.1:4000`. Startup verifies the MySQL
-connection before listening. Every route currently returns JSON 404 because APIs
-will be added after their requirements are defined. Nothing automatically runs
-migrations, seeds data, or synchronizes models at startup.
+connection before listening. Admin authentication and dashboard routes are live
+after applying migrations and provisioning an admin. Other undefined
+routes return JSON 404.
+Nothing automatically runs migrations, seeds data, or synchronizes models at startup.
 
 ## Organization
 
 - `src/app.ts`: Express middleware setup, separate from server startup.
 - `src/server.ts`: MySQL connectivity, HTTP listener and graceful shutdown.
-- `src/routes/`: Future endpoint registration.
+- `src/routes/`: Endpoint registration for admin authentication and dashboard APIs.
 - `src/controllers/`: HTTP request and response handling.
 - `src/services/`: Business operations and transaction boundaries.
 - `src/models/`: TypeScript Sequelize models and relationships.
-- `src/validators/`: Future request validation using Zod.
+- `src/validators/`: Request validation using Zod.
 - `src/middleware/`: Shared request handling and errors.
 - `src/config/`: Application database instance and logging.
 - `config/env.cjs`: Shared environment loading and validation.
@@ -49,7 +126,7 @@ migrations, seeds data, or synchronizes models at startup.
 - `database/migrations/`: Schema changes, with `up` and `down` functions.
 - `database/seeders/`: Explicit seed data operations.
 - `scripts/`: Database connectivity command.
-- `tests/`: Foundation tests that do not need a live database.
+- `tests/`: Foundation, auth and dashboard API validation tests that do not need a live database.
 
 Application code is TypeScript. Shared CLI configuration is CommonJS, and CLI
 generated migrations and seeders are JavaScript, matching sequelize-cli's native
@@ -101,4 +178,5 @@ application before installing production-only dependencies. Run `npm start` from
 For deployment, configure `NODE_ENV=production`, database credentials, `HOST`
 (for example `0.0.0.0` in a container), and the exact `FRONTEND_ORIGIN`. Configure
 Express proxy trust deliberately if deploying behind a proxy before relying on
-IP-based rate limits. The frontend has not yet been connected to backend APIs.
+IP-based rate limits. The frontend admin authentication flow uses the backend API. Website and admin
+business-data pages still use their local preview stores.

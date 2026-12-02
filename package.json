@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "npm run build && node --test tests/foundation.test.cjs",
+    "test": "npm run build && node --test tests/*.test.cjs",
     "db:check": "tsx scripts/check-database.ts",
     "db:create": "sequelize-cli db:create",
     "db:migrate": "sequelize-cli db:migrate",
@@ -23,6 +23,7 @@
     "db:migration:create": "sequelize-cli migration:generate",
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo",
+    "db:admin:create": "tsx scripts/create-admin.ts",
     "db:seed:create": "sequelize-cli seed:generate"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "express-rate-limit": "8.7.5",
     "helmet": "8.3.0",
     "mysql2": "3.24.6",
+    "nodemailer": "^7.0.3",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "sequelize": "6.37.8",
@@ -43,6 +45,7 @@
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/node": "22.20.7",
+    "@types/nodemailer": "^6.4.17",
     "eslint": "10.15.0",
     "globals": "17.14.0",
     "prettier": "3.10.1",

@@ -10,10 +10,13 @@ const { database } = require('../dist/src/config/database.js');
 const configurations = require('../dist/config/database.cjs');
 const { errorHandler } = require('../dist/src/middleware/error-handler.js');
 
-test('undefined endpoints return JSON 404 without exposing the framework', async () => {
+test('undefined endpoints return a JSON 404 without exposing the framework', async () => {
   const response = await request(createApp()).get('/api/products');
   assert.equal(response.status, 404);
-  assert.deepEqual(response.body, { error: { message: 'Route not found' } });
+  assert.equal(response.body.success, false);
+  assert.equal(response.body.error.code, 'NOT_FOUND');
+  assert.equal(response.body.error.message, 'Route not found');
+  assert.ok(response.body.meta.requestId);
   assert.equal(response.headers['x-powered-by'], undefined);
   assert.ok(response.headers['x-content-type-options']);
 });
@@ -24,7 +27,53 @@ test('malformed JSON stays a client error', async () => {
     .set('Content-Type', 'application/json')
     .send('{invalid');
   assert.equal(response.status, 400);
-  assert.deepEqual(response.body, { error: { message: 'Invalid request' } });
+  assert.equal(response.body.success, false);
+  assert.equal(response.body.error.code, 'INVALID_JSON');
+  assert.equal(response.body.error.message, 'Invalid JSON');
+});
+
+test('admin routes validate credentials and require an access token', async () => {
+  const invalidLogin = await request(createApp())
+    .post('/api/auth/login')
+    .send({ email: 'not-an-email', password: '' });
+  assert.equal(invalidLogin.status, 400);
+  assert.equal(invalidLogin.body.error.code, 'VALIDATION_ERROR');
+  assert.ok(invalidLogin.body.error.details.length > 0);
+
+  const weakReset = await request(createApp())
+    .post('/api/auth/reset-password')
+    .send({ token: 'x'.repeat(32), newPassword: 'weak' });
+  assert.equal(weakReset.status, 400);
+  assert.equal(weakReset.body.error.code, 'VALIDATION_ERROR');
+
+  const profile = await request(createApp()).get('/api/auth/profile');
+  assert.equal(profile.status, 401);
+  assert.equal(profile.body.error.code, 'UNAUTHENTICATED');
+});
+
+test('refresh and logout reject cross-origin requests', async () => {
+  const refresh = await request(createApp())
+    .post('/api/auth/refresh')
+    .set('Origin', 'https://attacker.example')
+    .send({});
+  assert.equal(refresh.status, 403);
+  assert.equal(refresh.body.error.code, 'INVALID_ORIGIN');
+});
+
+test('all admin dashboard modules require an authenticated admin', async () => {
+  for (const endpoint of [
+    '/api/admin/products',
+    '/api/admin/categories',
+    '/api/admin/branches',
+    '/api/admin/orders',
+    '/api/admin/appointments',
+    '/api/admin/customers',
+    '/api/admin/dashboard/summary',
+  ]) {
+    const response = await request(createApp()).get(endpoint);
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'UNAUTHENTICATED');
+  }
 });
 
 test('unexpected errors do not expose internal details', async () => {
@@ -35,7 +84,45 @@ test('unexpected errors do not expose internal details', async () => {
   app.use(errorHandler);
   const response = await request(app).get('/');
   assert.equal(response.status, 500);
-  assert.deepEqual(response.body, { error: { message: 'Internal server error' } });
+  assert.equal(response.body.success, false);
+  assert.equal(response.body.error.code, 'INTERNAL_ERROR');
+  assert.equal(response.body.error.message, 'Internal server error');
+});
+
+test('catalog request validation rejects invalid paging and product payloads', () => {
+  const {
+    createProductSchema,
+    parseCatalogBody,
+    parseCatalogQuery,
+  } = require('../dist/src/validators/admin-catalog.js');
+  assert.throws(
+    () => parseCatalogQuery({ page: '0' }),
+    (error) => error.code === 'VALIDATION_ERROR',
+  );
+  assert.throws(
+    () => parseCatalogBody(createProductSchema, { name: 'Incomplete' }),
+    (error) => error.code === 'VALIDATION_ERROR',
+  );
+});
+
+test('operations request validation rejects invalid statuses and page limits', () => {
+  const {
+    parseOperationsBody,
+    parseOperationsQuery,
+    orderStatusSchema,
+  } = require('../dist/src/validators/admin-operations.js');
+  assert.throws(
+    () => parseOperationsQuery({ status: 'shipped' }),
+    (error) => error.code === 'VALIDATION_ERROR',
+  );
+  assert.throws(
+    () => parseOperationsQuery({ limit: '1000' }),
+    (error) => error.code === 'VALIDATION_ERROR',
+  );
+  assert.throws(
+    () => parseOperationsBody(orderStatusSchema, { status: 'shipped' }),
+    (error) => error.code === 'VALIDATION_ERROR',
+  );
 });
 
 test('application uses the CLI test configuration without opening a connection', () => {
