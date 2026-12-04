@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from '../lib/api-error';
+import { validationErrorMessage } from '../lib/validation-message';
 
 const pageQuerySchema = z.object({
   q: z.string().trim().max(100).default(''),
@@ -14,15 +15,7 @@ const pageQuerySchema = z.object({
 export function parseOperationsQuery(query: unknown) {
   const result = pageQuerySchema.safeParse(query);
   if (!result.success) {
-    throw new ApiError(
-      400,
-      'VALIDATION_ERROR',
-      'Query validation failed',
-      result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      })),
-    );
+    throw new ApiError(400, 'VALIDATION_ERROR', validationErrorMessage(result.error.issues));
   }
   return result.data;
 }
@@ -38,15 +31,7 @@ export const appointmentStatusSchema = z.object({
 export function parseOperationsBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   const result = schema.safeParse(body);
   if (!result.success) {
-    throw new ApiError(
-      400,
-      'VALIDATION_ERROR',
-      'Request validation failed',
-      result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      })),
-    );
+    throw new ApiError(400, 'VALIDATION_ERROR', validationErrorMessage(result.error.issues));
   }
   return result.data;
 }

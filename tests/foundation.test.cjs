@@ -38,7 +38,9 @@ test('admin routes validate credentials and require an access token', async () =
     .send({ email: 'not-an-email', password: '' });
   assert.equal(invalidLogin.status, 400);
   assert.equal(invalidLogin.body.error.code, 'VALIDATION_ERROR');
-  assert.ok(invalidLogin.body.error.details.length > 0);
+  assert.match(invalidLogin.body.error.message, /Email address must be a valid email address/);
+  assert.match(invalidLogin.body.error.message, /Password is required/);
+  assert.equal('details' in invalidLogin.body.error, false);
 
   const weakReset = await request(createApp())
     .post('/api/auth/reset-password')
@@ -123,6 +125,41 @@ test('operations request validation rejects invalid statuses and page limits', (
     () => parseOperationsBody(orderStatusSchema, { status: 'shipped' }),
     (error) => error.code === 'VALIDATION_ERROR',
   );
+});
+
+test('public storefront APIs validate requests without admin authentication', async () => {
+  const invalidProducts = await request(createApp()).get('/api/store/products?shape=hexagon');
+  assert.equal(invalidProducts.status, 400);
+  assert.equal(invalidProducts.body.error.code, 'VALIDATION_ERROR');
+
+  const invalidOrder = await request(createApp())
+    .post('/api/store/orders')
+    .send({ paymentMethod: 'Bank Transfer' });
+  assert.equal(invalidOrder.status, 400);
+  assert.equal(invalidOrder.body.error.code, 'VALIDATION_ERROR');
+
+  const invalidAppointment = await request(createApp()).post('/api/store/appointments').send({});
+  assert.equal(invalidAppointment.status, 400);
+  assert.equal(invalidAppointment.body.error.code, 'VALIDATION_ERROR');
+
+  const invalidPhoneOrder = await request(createApp())
+    .post('/api/store/orders')
+    .send({
+      customerName: 'Test customer',
+      customerPhone: '123',
+      customerEmail: '',
+      shippingAddress: '123 Test Street',
+      city: 'Lahore',
+      province: 'Punjab',
+      paymentMethod: 'COD',
+      items: [{ productId: 'frame-1', lensType: 'Standard', quantity: 1 }],
+    });
+  assert.equal(invalidPhoneOrder.status, 400);
+  assert.match(
+    invalidPhoneOrder.body.error.message,
+    /Phone number is too short\. Please enter a valid phone number/,
+  );
+  assert.equal('details' in invalidPhoneOrder.body.error, false);
 });
 
 test('application uses the CLI test configuration without opening a connection', () => {

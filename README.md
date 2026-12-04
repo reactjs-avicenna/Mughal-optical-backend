@@ -2,7 +2,7 @@
 
 Express 5, TypeScript, Sequelize 6, sequelize-cli and MySQL. Admin authentication
 and dashboard product, category, branch, order, appointment, customer and summary
-APIs are implemented. Public storefront/checkout APIs remain future work.
+APIs are implemented, together with public storefront, checkout, and appointment APIs.
 
 ## Setup
 
@@ -85,15 +85,15 @@ and branches support `status=all|active|inactive`.
 List responses include `items`, `total`, `page`, `limit`, and `pages`. Product
 gallery and try-on images are stored with the product; total image data is limited
 to 18 MB per write. Categories referenced by products cannot be deleted. The
-dashboard uses these persistent APIs; website storefront, checkout and booking
-creation remain future work.
+dashboard uses these persistent APIs; the public website now reads the same
+catalog and creates the same orders and appointment requests.
 
 Orders support `q`, `status`, `page`, and `limit`; appointments also support an
 exact `branch` filter. Status updates validate their allowed values. Customers
 are read-only summaries grouped from recorded orders, not customer login accounts.
 Dashboard metrics/recent records are computed from the same database. No fake
 sample orders or appointments are inserted by migrations; these screens stay
-empty until real records are created by future website APIs or trusted workflows.
+empty until customers submit orders or appointment requests.
 
 Create/update product bodies use the dashboard `Product` shape: `code`, `name`,
 `category`, `shapeCategory`, `price`, `images`, `tryOnImage`, `material`, `shape`,
@@ -102,12 +102,56 @@ Create/update product bodies use the dashboard `Product` shape: `code`, `name`,
 and `isActive`; branch bodies use `name`, `city`, `address`, `phone1`, `phone2`,
 `landline`, `email`, `hours`, and `isActive`. Create responses return the created
 resource in the standard `{ success, data, meta }` envelope; validation errors
-return field-level details, and duplicate unique values return HTTP 409.
+return one readable message in `error.message`, without raw validator details.
+For example:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Please check your information: Phone number is too short. Please enter a valid phone number with its area or country code."
+  },
+  "meta": { "requestId": "..." }
+}
+```
+
+Duplicate unique values return HTTP 409.
+
+### Public website APIs
+
+These routes do not require an admin token. Products and branches are served from
+active catalog records; orders and appointment requests are stored in the same
+tables shown in the admin dashboard.
+
+- `GET /api/store/products`: supports `q`, `category`, `shape`, `sort=newest|price-asc|price-desc`, `page`, and `limit`.
+- `GET /api/store/products/:id`: returns a single product only when its category is active.
+- `GET /api/store/categories`: returns active categories and product counts.
+- `GET /api/store/branches`: returns active branch contact details.
+- `POST /api/store/orders`: creates a pending Cash on Delivery order from product IDs, lens types, quantities, and delivery details. The server re-reads current product prices and calculates lens prices, shipping, and totals; client-submitted prices are never trusted. Other payment methods are rejected.
+- `POST /api/store/appointments`: creates a pending appointment request for an active branch. Services and times are validated, and dates before the current Pakistan date are rejected.
+
+The storefront pages load products, categories, and branch details from these
+APIs. Checkout creates a database order, and the consultation form creates an
+appointment visible in the admin dashboard. Appointment submissions are requests
+until the branch confirms them. The storefront also has an optional WhatsApp
+order link: it opens WhatsApp with a pre-filled cart message for the customer to
+review and send; WhatsApp messages do not automatically create dashboard orders.
+Set `VITE_WHATSAPP_NUMBER` in the frontend environment to the store's number in
+international digits (no plus sign); it currently defaults to the primary
+Baghbanpura contact number. No payment gateway or online bank-transfer flow is
+connected.
+
+Apply the appointment contact-email migration along with the other migrations:
+
+```sh
+npm run db:migrate
+```
 
 The default server address is `http://127.0.0.1:4000`. Startup verifies the MySQL
-connection before listening. Admin authentication and dashboard routes are live
-after applying migrations and provisioning an admin. Other undefined
-routes return JSON 404.
+connection before listening. Admin authentication, dashboard, and public
+storefront routes are live after applying migrations and provisioning an admin.
+Other undefined routes return JSON 404.
 Nothing automatically runs migrations, seeds data, or synchronizes models at startup.
 
 ## Organization

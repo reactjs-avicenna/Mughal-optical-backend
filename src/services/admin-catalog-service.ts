@@ -24,7 +24,7 @@ function pageResult<T>(items: T[], total: number, page: number, limit: number) {
   return { items, total, page, limit, pages: Math.ceil(total / limit) };
 }
 
-function mapProduct(product: CatalogProduct) {
+export function mapProduct(product: CatalogProduct) {
   const images = product.images ?? [];
   return {
     id: product.id,

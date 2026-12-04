@@ -46,7 +46,6 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
           : invalidJson
             ? 'Invalid JSON'
             : (message ?? 'Invalid request'),
-      ...(apiError && 'details' in apiError ? { details: apiError.details } : {}),
     },
     meta: { requestId: requestId(response) },
   });

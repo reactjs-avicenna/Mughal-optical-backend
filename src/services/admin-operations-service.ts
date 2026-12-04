@@ -24,6 +24,7 @@ export async function listOrders(query: ListQuery) {
     where[Op.or] = [
       { orderNumber: { [Op.like]: search } },
       { customerName: { [Op.like]: search } },
+      { customerEmail: { [Op.like]: search } },
       { customerPhone: { [Op.like]: search } },
       { city: { [Op.like]: search } },
     ];

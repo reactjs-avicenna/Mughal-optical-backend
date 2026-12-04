@@ -6,7 +6,7 @@ Keep both files current when the structure or commands change.
 - Stack: Express 5, TypeScript, Sequelize 6, sequelize-cli and MySQL (`mysql2`).
 - Admin authentication plus dashboard product/category/branch, order,
   appointment, customer-summary and overview APIs/models/migrations are
-  implemented. Public storefront/checkout APIs remain future work.
+  implemented, as are public storefront, checkout, and appointment APIs.
 - The frontend is maintained separately at
   https://github.com/avicenna-enterprise/mughaloptical and lives in `frontend/`
   in the combined local workspace.
@@ -19,8 +19,10 @@ Keep both files current when the structure or commands change.
   login/refresh/logout/password-reset/profile flows. No public admin signup exists.
 - `src/routes/admin-catalog.ts` exposes Bearer-protected dashboard APIs for
   products, categories, branches, order/appointment status management,
-  order-derived customer summaries and dashboard metrics. These are not public
-  storefront/checkout endpoints.
+  order-derived customer summaries and dashboard metrics.
+- `src/routes/storefront.ts` exposes public catalog/branch reads and customer
+  order/appointment creation. Keep price calculation server-side and never expose
+  customer records through public read routes.
 - `config/env.cjs` loads and validates environment variables. `config/database.cjs`
   is shared by the app and CLI. Never duplicate connection settings or commit `.env`.
 - App code is TypeScript; shared CLI config is CommonJS. Migrations/seeders use
@@ -30,7 +32,8 @@ Keep both files current when the structure or commands change.
 - Catalog migrations initialize the two existing eyewear categories and two store
   branches; product rows are managed from the authenticated dashboard.
 - Orders and appointments use admin operational tables. Do not seed the former
-  local UI's demo orders/appointments as real transactions.
+  local UI's demo orders/appointments as real transactions. Website-created
+  appointment requests include the customer's email via a forward-only migration.
 - MySQL is the only configured engine. PostgreSQL needs a driver, configuration
   changes, compatibility review and separate data transfer.
 - Migration and seed histories use `SequelizeMeta` and `SequelizeData`.

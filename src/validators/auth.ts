@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from '../lib/api-error';
+import { validationErrorMessage } from '../lib/validation-message';
 
 export const loginSchema = z.object({
   email: z.email().max(254),
@@ -26,15 +27,7 @@ export const changePasswordSchema = z.object({
 export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   const result = schema.safeParse(body);
   if (!result.success) {
-    throw new ApiError(
-      400,
-      'VALIDATION_ERROR',
-      'Request validation failed',
-      result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      })),
-    );
+    throw new ApiError(400, 'VALIDATION_ERROR', validationErrorMessage(result.error.issues));
   }
   return result.data;
 }

@@ -55,13 +55,13 @@ AdminOrder.init(
       field: 'order_number',
     },
     customerName: { type: DataTypes.STRING(120), allowNull: false, field: 'customer_name' },
-    customerPhone: { type: DataTypes.STRING(40), allowNull: false, field: 'customer_phone' },
     customerEmail: {
       type: DataTypes.STRING(254),
       allowNull: false,
       defaultValue: '',
       field: 'customer_email',
     },
+    customerPhone: { type: DataTypes.STRING(40), allowNull: false, field: 'customer_phone' },
     shippingAddress: {
       type: DataTypes.STRING(500),
       allowNull: false,
@@ -104,6 +104,7 @@ export class AdminAppointment extends Model<
 > {
   declare id: CreationOptional<string>;
   declare customerName: string;
+  declare customerEmail: string;
   declare customerPhone: string;
   declare branch: string;
   declare service:
@@ -120,6 +121,12 @@ AdminAppointment.init(
   {
     id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
     customerName: { type: DataTypes.STRING(120), allowNull: false, field: 'customer_name' },
+    customerEmail: {
+      type: DataTypes.STRING(254),
+      allowNull: false,
+      defaultValue: '',
+      field: 'customer_email',
+    },
     customerPhone: { type: DataTypes.STRING(40), allowNull: false, field: 'customer_phone' },
     branch: { type: DataTypes.STRING(120), allowNull: false },
     service: {
